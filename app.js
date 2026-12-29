@@ -1,19 +1,25 @@
-import * as THREE from "three";
-import { OrbitControls } from "./lib/OrbitControls.js";
-
-const SEA = 0xc5d0d6;
-const LAND = 0xf4f0e6;
-const LAND_SIDE = 0xcfc4b0;
-const BORDER = 0xb7ad9c;
-const BLOCK = 0x1b2430;
-const ACCENT = 0xc45c26;
-
-const GRID = 0.38;
-const BLOCK_H = 0.32;
-const YEAR_START = Date.parse("2026-01-01");
-
+const canvas = document.getElementById("map");
+const ctx = canvas.getContext("2d");
 const $ = (id) => document.getElementById(id);
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const COLORS = {
+  night: "#071018",
+  land: "#163042",
+  coast: "#3d6274",
+  undisclosed: "#8aa0b2",
+  small: "#3ecfc4",
+  mid: "#e2c15a",
+  large: "#ff7a59",
+  label: "#d5e2ea",
+  dim: "rgba(7, 16, 24, 0.45)",
+};
+
+const BANDS = [
+  { id: "undisclosed", label: "Undisclosed", color: COLORS.undisclosed },
+  { id: "small", label: "Under €1M", color: COLORS.small },
+  { id: "mid", label: "€1M–€10M", color: COLORS.mid },
+  { id: "large", label: "€10M+", color: COLORS.large },
+];
 
 const [companies, meta, topology] = await Promise.all(
   ["data.json", "meta.json", "countries-50m.json"].map((url) =>
@@ -36,7 +42,7 @@ function projectFactory() {
   return (lon, lat) => {
     const rho = f / Math.tan(Math.PI / 4 + (lat * rad) / 2) ** n;
     const theta = n * (lon * rad - lon0);
-    return [scale * rho * Math.sin(theta), -scale * (rho0 - rho * Math.cos(theta))];
+    return [scale * rho * Math.sin(theta), scale * (rho0 - rho * Math.cos(theta))];
   };
 }
 
@@ -88,6 +94,13 @@ function clipRing(points) {
   return points;
 }
 
+function bandOf(amount) {
+  if (!amount) return "undisclosed";
+  if (amount < 1_000_000) return "small";
+  if (amount < 10_000_000) return "mid";
+  return "large";
+}
+
 function formatEuro(amount) {
   if (!amount) return "undisclosed";
   if (amount >= 1e9) return `€${(amount / 1e9).toFixed(1)}B`;
@@ -111,159 +124,184 @@ function formatAsOf(date) {
   });
 }
 
-const width = innerWidth;
-const height = innerHeight;
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(width, height);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.append(renderer.domElement);
+const EUROPE_IDS = new Set([
+  8, 20, 40, 56, 70, 100, 112, 191, 196, 203, 208, 233, 246, 250, 276, 300, 336, 348, 352,
+  372, 376, 380, 383, 428, 438, 440, 442, 470, 492, 498, 499, 528, 578, 616, 620, 642,
+  674, 688, 703, 705, 724, 752, 756, 792, 804, 807, 826,
+]);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(SEA);
-scene.fog = new THREE.Fog(SEA, 95, 190);
-
-const camera = new THREE.PerspectiveCamera(34, width / height, 0.5, 600);
-scene.add(new THREE.HemisphereLight(0xffffff, 0xc9c0b0, 2.05));
-const sun = new THREE.DirectionalLight(0xffffff, 2.15);
-sun.position.set(-42, 72, 28);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, {
-  left: -64,
-  right: 64,
-  top: 64,
-  bottom: -64,
-  near: 1,
-  far: 200,
-});
-sun.shadow.bias = -0.0006;
-scene.add(sun);
-
-const landMat = new THREE.MeshLambertMaterial({ color: LAND });
-const sideMat = new THREE.MeshLambertMaterial({ color: LAND_SIDE });
 const arcs = decodeArcs(topology);
-
+const lands = [];
 for (const geom of topology.objects.countries.geometries) {
-  if (+geom.id === 304) continue;
+  const id = +geom.id;
+  if (!EUROPE_IDS.has(id)) continue;
   const polygons =
     geom.type === "Polygon" ? [geom.arcs] : geom.type === "MultiPolygon" ? geom.arcs : [];
   for (const polygon of polygons) {
-    const clipped = clipRing(ringPoints(polygon[0], arcs));
-    if (clipped.length < 4) continue;
-    const projected = clipped.map((pt) => project(pt[0], pt[1]));
-    const shape = new THREE.Shape(projected.map((pt) => new THREE.Vector2(pt[0], -pt[1])));
-    const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.5, bevelEnabled: false }), [
-      landMat,
-      sideMat,
-    ]);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.y = -0.5;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-    const outline = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints(
-        projected.map((pt) => new THREE.Vector3(pt[0], 0.012, pt[1]))
-      ),
-      new THREE.LineBasicMaterial({ color: BORDER })
+    const ring = ringPoints(polygon[0], arcs);
+    if (ring.length < 4) continue;
+    const hitsEurope = ring.some(
+      ([lon, lat]) => lon >= -25 && lon <= 45 && lat >= 27 && lat <= 72
     );
-    scene.add(outline);
+    if (!hitsEurope) continue;
+    lands.push(ring.map((pt) => project(pt[0], pt[1])));
   }
 }
 
-const occupied = new Map();
-companies.forEach((company, index) => {
-  const [x, z] = project(company.lo, company.la);
-  const cx = Math.round(x / GRID);
-  const cz = Math.round(z / GRID);
-  let best = Infinity;
-  let chosen = [cx, cz, 0, `${cx},${cz}`];
-  for (let i = -7; i <= 7; i += 1) {
-    for (let j = -7; j <= 7; j += 1) {
-      const key = `${cx + i},${cz + j}`;
-      const height = occupied.get(key) || 0;
-      const cost = Math.hypot(i, j) * 2.5 + height * 0.64;
-      if (cost < best) {
-        best = cost;
-        chosen = [cx + i, cz + j, height, key];
-      }
-    }
-  }
-  occupied.set(chosen[3], chosen[2] + 1);
-  company.index = index;
-  company.pos = [chosen[0] * GRID, (chosen[2] + 0.5) * BLOCK_H, chosen[1] * GRID];
-  const day = Math.max(0, (Date.parse(company.d) - YEAR_START) / 86400000 / 363);
-  company.appear = Math.min(1, day) * 0.9 + ((index * 7919) % 97) / 97 * 0.08;
-});
-
-const blocks = new THREE.InstancedMesh(
-  new THREE.BoxGeometry(GRID * 0.86, BLOCK_H * 0.9, GRID * 0.86),
-  new THREE.MeshLambertMaterial(),
-  companies.length
-);
-blocks.castShadow = true;
-blocks.receiveShadow = true;
-blocks.frustumCulled = false;
-scene.add(blocks);
-
-const matrix = new THREE.Matrix4();
-const color = new THREE.Color();
-const blockColor = new THREE.Color(BLOCK);
-const accentColor = new THREE.Color(ACCENT);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-const home = project(8.4, 50.2);
-const fit = () => (innerWidth / innerHeight < 0.8 ? 1.18 : 0.9);
-controls.target.set(home[0], 0, home[1] + 2);
-camera.position.set(home[0] - 3, 34 * fit(), home[1] + 32 * fit());
-Object.assign(controls, {
-  enableDamping: true,
-  maxPolarAngle: 1.25,
-  minDistance: 6,
-  maxDistance: 110,
-  zoomToCursor: true,
-});
-controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-controls.mouseButtons = {
-  LEFT: THREE.MOUSE.PAN,
-  MIDDLE: THREE.MOUSE.DOLLY,
-  RIGHT: THREE.MOUSE.ROTATE,
-};
-controls.screenSpacePanning = false;
-
-let dirty = true;
-let highlight = "Germany";
-let selected = null;
-let fly = null;
-let intro = reduceMotion ? 2 : 0;
-controls.addEventListener("change", () => {
-  dirty = true;
-});
-
 const cities = new Map();
 for (const company of companies) {
+  company.band = bandOf(company.e);
   const key = `${company.c}|${company.k}`;
   if (!cities.has(key)) {
-    cities.set(key, { city: company.c, country: company.k, list: [], top: 0 });
+    const [x, y] = project(company.lo, company.la);
+    cities.set(key, { key, city: company.c, country: company.k, x, y, list: [] });
   }
-  const city = cities.get(key);
-  city.list.push(company);
-  city.top = Math.max(city.top, company.pos[1]);
+  cities.get(key).list.push(company);
 }
 
 const cityList = [...cities.values()].sort((a, b) => b.list.length - a.list.length);
 for (const city of cityList) {
-  const [x, z] = project(city.list[0].lo, city.list[0].la);
-  city.anchor = new THREE.Vector3(x, city.top + 0.95, z);
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = `${city.city} ${city.list.length}`;
-  if (city.country === "Germany") button.className = "de";
-  button.hidden = true;
-  button.addEventListener("click", () => openCity(city));
-  $("labels").append(button);
-  city.button = button;
+  city.list.forEach((company, index) => {
+    const angle = index * 2.399963;
+    const radius = 0.18 + Math.sqrt(index) * 0.42;
+    company.x = city.x + Math.cos(angle) * radius;
+    company.y = city.y + Math.sin(angle) * radius;
+  });
+  city.radius = 0.4 + Math.sqrt(city.list.length) * 0.42;
+}
+
+const activeBands = new Set(BANDS.map((band) => band.id));
+const view = { x: 2, y: 6, scale: 8.4 };
+let selected = null;
+let hoverCity = null;
+let dragging = false;
+let dragMoved = false;
+let lastPointer = null;
+let width = 0;
+let height = 0;
+
+function resize() {
+  width = innerWidth;
+  height = innerHeight;
+  const dpr = Math.min(devicePixelRatio, 2);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+function mapOffset() {
+  const rail = $("rail").getBoundingClientRect();
+  if (innerWidth <= 860) return { x: 0, y: rail.height * 0.18 };
+  return { x: rail.width * 0.18, y: 0 };
+}
+
+function toScreen(x, y) {
+  const offset = mapOffset();
+  return [
+    width / 2 + offset.x + (x - view.x) * view.scale,
+    height / 2 + offset.y - (y - view.y) * view.scale,
+  ];
+}
+
+function toWorld(sx, sy) {
+  const offset = mapOffset();
+  return [
+    view.x + (sx - width / 2 - offset.x) / view.scale,
+    view.y - (sy - height / 2 - offset.y) / view.scale,
+  ];
+}
+
+function visible(company) {
+  return activeBands.has(company.band);
+}
+
+function draw() {
+  ctx.fillStyle = COLORS.night;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (const ring of lands) {
+    ctx.beginPath();
+    ring.forEach((pt, index) => {
+      const [sx, sy] = toScreen(pt[0], pt[1]);
+      if (index === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    });
+    ctx.closePath();
+    ctx.fillStyle = COLORS.land;
+    ctx.fill();
+    ctx.strokeStyle = COLORS.coast;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  const starSize = Math.max(1.3, Math.min(3.4, view.scale * 0.28));
+  for (const company of companies) {
+    if (!visible(company)) continue;
+    const dimmed = selected && `${company.c}|${company.k}` !== selected.key;
+    const [sx, sy] = toScreen(company.x, company.y);
+    if (sx < -8 || sy < -8 || sx > width + 8 || sy > height + 8) continue;
+    ctx.beginPath();
+    ctx.fillStyle = dimmed ? COLORS.dim : COLORS[company.band];
+    ctx.globalAlpha = dimmed ? 0.35 : 0.95;
+    ctx.arc(sx, sy, company.band === "large" ? starSize * 1.25 : starSize, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (selected) {
+    const [sx, sy] = toScreen(selected.x, selected.y);
+    ctx.beginPath();
+    ctx.strokeStyle = "#f4efe4";
+    ctx.lineWidth = 1.5;
+    ctx.arc(sx, sy, Math.max(16, selected.radius * view.scale + 8), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const labelLimit = view.scale > 10 ? 28 : 16;
+  ctx.font = "600 12px 'Source Sans 3', sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const used = [];
+  for (const city of cityList) {
+    if (used.length >= labelLimit) break;
+    if (selected && city !== selected) continue;
+    const [sx, sy] = toScreen(city.x, city.y - city.radius - 0.4);
+    if (sx < 20 || sy < 20 || sx > width - 80 || sy > height - 20) continue;
+    const text = `${city.city} ${city.list.filter(visible).length}`;
+    const tw = ctx.measureText(text).width;
+    const box = [sx + 8, sy - 8, tw + 8, 16];
+    const overlaps = used.some(
+      (other) =>
+        Math.abs(other[0] + other[2] / 2 - (box[0] + box[2] / 2)) < (other[2] + box[2]) / 2 + 6 &&
+        Math.abs(other[1] + other[3] / 2 - (box[1] + box[3] / 2)) < 18
+    );
+    if (overlaps) continue;
+    ctx.fillStyle = "rgba(7, 16, 24, 0.72)";
+    ctx.fillRect(...box);
+    ctx.fillStyle = hoverCity === city || selected === city ? "#f4efe4" : COLORS.label;
+    ctx.fillText(text, sx + 12, sy);
+    used.push(box);
+  }
+}
+
+function cityAt(sx, sy) {
+  const [wx, wy] = toWorld(sx, sy);
+  let best = null;
+  let bestDist = Infinity;
+  for (const city of cityList) {
+    const dist = Math.hypot(city.x - wx, city.y - wy);
+    const reach = Math.max(1.6, city.radius + 0.8);
+    if (dist < reach && dist < bestDist) {
+      best = city;
+      bestDist = dist;
+    }
+  }
+  return best;
 }
 
 function companyRow(company, showCity) {
@@ -275,215 +313,153 @@ function companyRow(company, showCity) {
   const name = document.createElement("b");
   const metaLine = document.createElement("span");
   const amount = document.createElement("i");
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  dot.style.background = COLORS[company.band];
   name.textContent = company.n;
   metaLine.textContent = [showCity ? company.c : "", company.s, company.b ? "mostly debt or grant" : ""]
     .filter(Boolean)
     .join(" · ");
-  amount.textContent = `${formatEuro(company.e)} · ${formatMonth(company.d)}`;
+  amount.append(dot, document.createTextNode(`${formatEuro(company.e)} · ${formatMonth(company.d)}`));
   text.append(name, metaLine);
   link.append(text, amount);
   return link;
 }
 
-function showSheet(title, subtitle, rows, showCity) {
-  $("title").hidden = false;
-  $("list").hidden = false;
-  $("close").hidden = false;
+function openDrawer(title, subtitle, rows, showCity) {
+  $("drawer").hidden = false;
   $("title").textContent = title;
-  const small = document.createElement("small");
-  small.textContent = subtitle;
-  $("title").append(small);
+  $("subtitle").textContent = subtitle;
   $("list").replaceChildren(...rows.slice(0, 300).map((row) => companyRow(row, showCity)));
   $("list").scrollTop = 0;
 }
 
 function openCity(city) {
   selected = city;
-  highlight = city.country;
-  const target = city.anchor.clone();
-  const stack = Math.max(3, city.top);
-  target.y = stack * 0.32;
-  if (innerWidth < 800) target.z += stack * 0.55 + 1;
-  fly = {
-    fromTarget: controls.target.clone(),
-    toTarget: target,
-    fromCam: camera.position.clone(),
-    toCam: target.clone().add(new THREE.Vector3(-1, 8 + stack * 1.15, 9 + stack * 1.25)),
-    started: performance.now(),
-  };
-  const count = city.list.length;
-  showSheet(
+  const shown = city.list.filter(visible).sort((a, b) => b.e - a.e);
+  openDrawer(
     `${city.city}, ${city.country}`,
-    `${count} ${count === 1 ? "startup" : "startups"} funded in 2026, largest first`,
-    [...city.list].sort((a, b) => b.e - a.e),
+    `${shown.length} ${shown.length === 1 ? "company" : "companies"} in the current color filter`,
+    shown,
     false
   );
-  dirty = true;
+  view.x = city.x;
+  view.y = city.y;
+  view.scale = Math.max(view.scale, 14);
+  draw();
 }
 
-function closeSheet() {
+function closeDrawer() {
   selected = null;
-  highlight = "Germany";
+  $("drawer").hidden = true;
   $("q").value = "";
-  $("title").hidden = true;
-  $("list").hidden = true;
-  $("close").hidden = true;
-  dirty = true;
+  draw();
 }
 
-$("close").addEventListener("click", closeSheet);
+function renderFilters() {
+  $("filters").replaceChildren(
+    ...BANDS.map((band) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = band.label;
+      button.setAttribute("aria-pressed", String(activeBands.has(band.id)));
+      button.addEventListener("click", () => {
+        if (activeBands.has(band.id) && activeBands.size > 1) activeBands.delete(band.id);
+        else activeBands.add(band.id);
+        renderFilters();
+        if (selected) openCity(selected);
+        else draw();
+      });
+      return button;
+    })
+  );
+}
+
+$("close").addEventListener("click", closeDrawer);
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeSheet();
+  if (event.key === "Escape") closeDrawer();
 });
 
 $("q").addEventListener("input", () => {
   const query = $("q").value.trim().toLowerCase();
-  dirty = true;
   if (query.length < 2) {
-    if (!query) closeSheet();
+    if (!query) closeDrawer();
     return;
   }
-  selected = null;
   const exact = cityList.find((city) => city.city.toLowerCase() === query);
   if (exact) {
     openCity(exact);
     return;
   }
+  selected = null;
   const matches = companies
+    .filter(visible)
     .filter((company) =>
       `${company.n} ${company.c} ${company.s} ${company.k}`.toLowerCase().includes(query)
     )
     .sort((a, b) => b.e - a.e);
-  showSheet(
-    matches.length ? `${matches.length} ${matches.length === 1 ? "startup" : "startups"}` : "Nothing found",
+  openDrawer(
+    matches.length ? `${matches.length} ${matches.length === 1 ? "company" : "companies"}` : "Nothing found",
     matches.length
       ? matches.length > 300
         ? "First 300, largest first"
         : "Largest first"
-      : "Try a city like Berlin or a field like Health",
+      : "Try a city like Berlin or a field like Healthtech",
     matches,
     true
   );
+  draw();
 });
 
-const raycaster = new THREE.Raycaster();
-let pointerDown = null;
-renderer.domElement.addEventListener("pointerdown", (event) => {
-  pointerDown = [event.clientX, event.clientY];
-});
-renderer.domElement.addEventListener("pointerup", (event) => {
-  if (!pointerDown) return;
-  const moved = Math.hypot(event.clientX - pointerDown[0], event.clientY - pointerDown[1]);
-  pointerDown = null;
-  if (moved > 8) return;
-  raycaster.setFromCamera(
-    new THREE.Vector2((event.clientX / innerWidth) * 2 - 1, 1 - (event.clientY / innerHeight) * 2),
-    camera
-  );
-  const hit = raycaster.intersectObject(blocks)[0];
-  if (!hit) return;
-  const company = companies[hit.instanceId];
-  openCity(cities.get(`${company.c}|${company.k}`));
+canvas.addEventListener("pointerdown", (event) => {
+  dragging = true;
+  dragMoved = false;
+  lastPointer = [event.clientX, event.clientY];
+  canvas.classList.add("dragging");
+  canvas.setPointerCapture(event.pointerId);
 });
 
-function draw(progress) {
-  companies.forEach((company, index) => {
-    const appear = (progress - company.appear) / 0.04;
-    if (appear <= 0) {
-      matrix.makeScale(0, 0, 0);
-    } else {
-      const t = Math.min(1, appear);
-      const drop = (1 - t) * (1 - t) * 7;
-      matrix.makeTranslation(company.pos[0], company.pos[1] + drop, company.pos[2]);
-    }
-    blocks.setMatrixAt(index, matrix);
-    color.copy(blockColor);
-    if (highlight && (highlight === company.k || highlight === company.c)) {
-      color.lerp(accentColor, 1);
-    }
-    blocks.setColorAt(index, color);
-  });
-  blocks.instanceMatrix.needsUpdate = true;
-  if (blocks.instanceColor) blocks.instanceColor.needsUpdate = true;
-
-  const distance = camera.position.distanceTo(controls.target);
-  scene.fog.near = distance * 1.15;
-  scene.fog.far = distance * 1.15 + 48;
-  renderer.render(scene, camera);
-}
-
-function placeLabels() {
-  const used = [];
-  const projected = new THREE.Vector3();
-  const sheetTop = $("sheet").getBoundingClientRect().top;
-  const searching = $("q").value.trim().length >= 2;
-  for (const city of cityList) {
-    projected.copy(city.anchor).project(camera);
-    const x = ((projected.x + 1) / 2) * innerWidth;
-    const y = ((1 - projected.y) / 2) * innerHeight;
-    const labelWidth = city.city.length * 8 + 52;
-    let visible =
-      (!selected || city === selected) &&
-      !searching &&
-      projected.z < 1 &&
-      x > labelWidth / 2 &&
-      x < innerWidth - labelWidth / 2 &&
-      y > 86 &&
-      y < sheetTop - 18 &&
-      used.length < 14;
-    if (visible) {
-      for (const other of used) {
-        if (Math.abs(other[0] - x) < (other[2] + labelWidth) / 2 + 4 && Math.abs(other[1] - y) < 38) {
-          visible = false;
-          break;
-        }
-      }
-    }
-    city.button.hidden = !visible;
-    if (visible) {
-      used.push([x, y, labelWidth]);
-      city.button.style.left = `${x}px`;
-      city.button.style.top = `${y}px`;
-    }
+canvas.addEventListener("pointermove", (event) => {
+  if (dragging && lastPointer) {
+    const dx = event.clientX - lastPointer[0];
+    const dy = event.clientY - lastPointer[1];
+    if (Math.hypot(dx, dy) > 3) dragMoved = true;
+    view.x -= dx / view.scale;
+    view.y += dy / view.scale;
+    lastPointer = [event.clientX, event.clientY];
+    draw();
+    return;
   }
-}
-
-function paint() {
-  draw(intro);
-  placeLabels();
-}
-
-addEventListener("resize", () => {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  dirty = true;
+  hoverCity = cityAt(event.clientX, event.clientY);
+  canvas.style.cursor = hoverCity ? "pointer" : "grab";
 });
+
+canvas.addEventListener("pointerup", (event) => {
+  dragging = false;
+  canvas.classList.remove("dragging");
+  lastPointer = null;
+  if (dragMoved) return;
+  const city = cityAt(event.clientX, event.clientY);
+  if (city) openCity(city);
+});
+
+canvas.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    const [wx, wy] = toWorld(event.clientX, event.clientY);
+    view.scale = Math.min(36, Math.max(3.2, view.scale * (event.deltaY > 0 ? 0.9 : 1.12)));
+    const [nx, ny] = toWorld(event.clientX, event.clientY);
+    view.x += wx - nx;
+    view.y += wy - ny;
+    draw();
+  },
+  { passive: false }
+);
+
+addEventListener("resize", resize);
 
 $("asof").textContent = `as of ${formatAsOf(meta.asOf)}`;
-$("stats").textContent = `${meta.placed.toLocaleString("en")} companies mapped from ${meta.rounds.toLocaleString("en")} rounds`;
-
-const introStart = performance.now();
-function loop(now) {
-  requestAnimationFrame(loop);
-  if (intro < 1.05) {
-    intro = Math.min(1.05, (now - introStart) / 1400);
-    dirty = true;
-  }
-  if (fly) {
-    const t = Math.min(1, (now - fly.started) / (reduceMotion ? 1 : 900));
-    const ease = t * t * (3 - 2 * t);
-    controls.target.lerpVectors(fly.fromTarget, fly.toTarget, ease);
-    camera.position.lerpVectors(fly.fromCam, fly.toCam, ease);
-    dirty = true;
-    if (t === 1) fly = null;
-  }
-  controls.update();
-  if (dirty) {
-    dirty = false;
-    paint();
-  }
-}
-
-blocks.computeBoundingSphere();
-requestAnimationFrame(loop);
+$("stats").textContent = `${meta.placed.toLocaleString("en")} companies from ${meta.rounds.toLocaleString("en")} rounds`;
+renderFilters();
+resize();
