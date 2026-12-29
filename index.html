@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Startups funded in Europe, 2026</title>
+    <meta
+      name="description"
+      content="A 3D map of European startups that raised funding in 2026. One block is one company."
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./lib/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1>Startups funded in 2026</h1>
+      <p>One block is one company. Tap a city to see who raised.</p>
+      <div id="stats">Loading funding map…</div>
+    </header>
+
+    <div id="labels"></div>
+
+    <div id="sheet">
+      <div id="toolbar">
+        <input
+          id="q"
+          type="search"
+          placeholder="City, startup or field"
+          aria-label="Search city, startup or field"
+        />
+        <button id="close" type="button" hidden>Close</button>
+      </div>
+      <div id="title" hidden></div>
+      <div id="list" hidden></div>
+      <footer>
+        Funding is not a hiring signal. Check the company site.
+        Data:
+        <a href="https://funding.tech.eu/" target="_blank" rel="noopener">Tech.eu Funding Explorer</a>
+        (CC BY 4.0),
+        <span id="asof">as of 29 December 2026</span>,
+        placed on this map. Includes grants and debt.
+      </footer>
+    </div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

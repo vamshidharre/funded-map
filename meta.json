@@ -1,0 +1,13 @@
+{
+  "source": "Tech.eu Funding Explorer",
+  "sourceUrl": "https://funding.tech.eu/",
+  "apiUrl": "https://funding.tech.eu/api/v1/rounds?from=2026-01-01",
+  "license": "CC BY 4.0",
+  "asOf": "2026-12-29",
+  "year": 2026,
+  "rounds": 3350,
+  "companies": 3182,
+  "placed": 3085,
+  "skippedNoCity": 61,
+  "skippedNoGeo": 36
+}
