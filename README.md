@@ -1,25 +1,24 @@
-# Funded companies in Europe, 2026
+# Startups funded in Europe, 2026
 
-A flat map of European companies that raised money in 2026. Each square is one company. A bigger patch means more companies raised in that city.
+A 3D map of European companies that raised money in 2026. One block is one company. Tap a city to see the names, or search a startup, city, or field.
 
 Live: https://vamshidharre.github.io/funded-map/
 
 ## How to read the map
 
-- Pale blue is the sea. Warm gray is the land.
-- Each navy square is one funded company.
-- Rust squares mark the city you opened.
-
-Click a city patch, or pick a city from the list. Search works for a city, company, or field.
+- Pale shapes are the land.
+- Each dark block is one funded company.
+- Orange blocks and labels are Germany.
 
 ## Data
 
 - Funding rounds: [Tech.eu Funding Explorer](https://funding.tech.eu/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), pulled from the [public API](https://funding.tech.eu/api/v1/rounds?from=2026-01-01). Amounts from multiple 2026 rounds are added per company. Includes grants and debt.
 - City coordinates: [Open-Meteo geocoding](https://open-meteo.com/) (GeoNames).
 - Country shapes: [world-atlas](https://github.com/topojson/world-atlas) / Natural Earth.
+- 3D: [three.js](https://threejs.org/) (MIT).
 - Fonts: Newsreader and Source Sans 3 (SIL OFL).
 
-A raise does not mean a company is hiring.
+Got funded does not mean a company is hiring.
 
 Refresh the dataset:
 

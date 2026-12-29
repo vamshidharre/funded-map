@@ -3,57 +3,56 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Funded companies in Europe, 2026</title>
+    <title>Startups funded in Europe, 2026</title>
     <meta
       name="description"
-      content="A flat map of European companies that raised funding in 2026. Each square is one company."
+      content="A 3D map of European startups that raised funding in 2026. One block is one company."
     />
-    <link rel="stylesheet" href="styles.css?v=mosaic3" />
+    <link rel="stylesheet" href="styles.css?v=blocks2" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./lib/three.module.js"
+        }
+      }
+    </script>
   </head>
   <body>
-    <canvas id="map" aria-label="Map of European companies funded in 2026"></canvas>
+    <header>
+      <h1>Startups funded in 2026</h1>
+      <p>One block is one company. Tap a city to see who raised.</p>
+      <div id="stats">Loading funding map…</div>
+      <ul class="legend">
+        <li><span class="swatch land"></span> Pale shapes are the land.</li>
+        <li><span class="swatch block"></span> Each dark block is one funded company.</li>
+        <li><span class="swatch de"></span> Orange blocks and labels are Germany.</li>
+      </ul>
+    </header>
 
-    <aside id="rail">
-      <h1>Funded companies in Europe, 2026</h1>
-      <p class="lede">Each square is one company. A bigger patch means more companies raised in that city.</p>
+    <div id="labels"></div>
 
-      <label class="search-label" for="q">Search a city, company, or field</label>
-      <input id="q" type="search" placeholder="Berlin, Helsing, Healthtech" autocomplete="off" />
-
-      <section class="legend" aria-labelledby="legend-title">
-        <h2 id="legend-title">How to read this</h2>
-        <ul>
-          <li><span class="swatch sea"></span> Pale blue is the sea.</li>
-          <li><span class="swatch land"></span> Warm gray is the land.</li>
-          <li><span class="swatch tile"></span> Each navy square is one funded company.</li>
-          <li><span class="swatch active"></span> Rust squares are the city you opened.</li>
-        </ul>
-      </section>
-
-      <h2 class="cities-title">Cities with the most raises</h2>
-      <div id="cities"></div>
-
-      <p id="stats">Loading the map…</p>
-      <p class="note">
-        A raise is not a hiring signal. Data:
+    <div id="sheet">
+      <div id="toolbar">
+        <input
+          id="q"
+          type="search"
+          placeholder="City, startup or field"
+          aria-label="Search city, startup or field"
+        />
+        <button id="close" type="button" hidden>Close</button>
+      </div>
+      <div id="title" hidden></div>
+      <div id="list" hidden></div>
+      <footer>
+        Funding is not a hiring signal. Check the company site.
+        Data:
         <a href="https://funding.tech.eu/" target="_blank" rel="noopener">Tech.eu Funding Explorer</a>
         (CC BY 4.0),
-        <span id="asof">as of 29 December 2026</span>.
-        Includes grants and debt.
-      </p>
-    </aside>
+        <span id="asof">as of 29 December 2026</span>,
+        placed on this map. Includes grants and debt.
+      </footer>
+    </div>
 
-    <aside id="drawer" hidden>
-      <div class="drawer-top">
-        <div>
-          <h2 id="title"></h2>
-          <p id="subtitle"></p>
-        </div>
-        <button id="close" type="button">Close</button>
-      </div>
-      <div id="list"></div>
-    </aside>
-
-    <script type="module" src="app.js?v=mosaic3"></script>
+    <script type="module" src="app.js?v=blocks2"></script>
   </body>
 </html>
