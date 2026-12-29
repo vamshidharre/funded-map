@@ -13,17 +13,14 @@
 }
 
 :root {
-  --night: #071018;
-  --panel: #0d1822;
-  --land: #163042;
-  --line: #3d6274;
-  --text: #e7eef2;
-  --muted: #93a7b3;
-  --undisclosed: #8aa0b2;
-  --small: #3ecfc4;
-  --mid: #e2c15a;
-  --large: #ff7a59;
-  --focus: #f4efe4;
+  --sea: #d5dee4;
+  --land: #f3f0e8;
+  --ink: #1c3348;
+  --muted: #5c6b76;
+  --panel: #f7f5f0;
+  --line: #c5ced4;
+  --active: #c4512c;
+  --focus: #1c3348;
 }
 
 * {
@@ -34,8 +31,8 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--night);
-  color: var(--text);
+  background: var(--sea);
+  color: var(--ink);
   overflow: hidden;
   font: 400 16px/1.45 "Source Sans 3", system-ui, sans-serif;
 }
@@ -57,38 +54,32 @@ body {
 #rail {
   position: fixed;
   z-index: 2;
-  left: 16px;
-  top: 16px;
-  bottom: 16px;
-  width: min(320px, calc(100vw - 32px));
-  padding: 22px 20px 18px;
+  left: 14px;
+  top: 14px;
+  bottom: 14px;
+  width: min(300px, calc(100vw - 28px));
+  padding: 20px 18px 16px;
   overflow: auto;
-  background: color-mix(in srgb, var(--panel) 92%, transparent);
-  border: 1px solid #234152;
-  backdrop-filter: blur(10px);
-}
-
-.kicker {
-  margin: 0 0 8px;
-  font-size: 13px;
-  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
 }
 
 h1 {
-  margin: 0 0 10px;
-  font: 500 clamp(28px, 4vw, 38px) / 1.02 Newsreader, Georgia, serif;
+  margin: 0 0 8px;
+  font: 500 clamp(26px, 3.4vw, 34px) / 1.05 Newsreader, Georgia, serif;
   letter-spacing: -0.02em;
 }
 
 .lede,
 .note,
 #stats,
-#subtitle {
+#subtitle,
+.search-label {
   color: var(--muted);
 }
 
 .lede {
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   font-size: 14px;
 }
 
@@ -96,100 +87,93 @@ h1 {
   display: block;
   margin-bottom: 6px;
   font-size: 13px;
-  color: var(--muted);
 }
 
 #q {
   width: 100%;
-  margin-bottom: 18px;
-  padding: 11px 12px;
-  border: 1px solid #2c4c5d;
-  background: #0a141c;
-  color: var(--text);
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
   font: 500 16px "Source Sans 3", sans-serif;
 }
 
-.legend h2 {
-  margin: 0 0 10px;
+.legend h2,
+.cities-title {
+  margin: 0 0 8px;
   font: 500 18px/1.2 Newsreader, Georgia, serif;
 }
 
 .legend ul {
-  margin: 0;
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
 }
 
 .legend li {
   display: grid;
-  grid-template-columns: 16px 1fr;
-  gap: 10px;
-  align-items: start;
-  margin: 0 0 8px;
+  grid-template-columns: 14px 1fr;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 6px;
   font-size: 13px;
 }
 
-.legend b {
-  color: var(--text);
-  font-weight: 650;
-}
-
 .swatch {
-  width: 14px;
-  height: 14px;
-  margin-top: 2px;
-  border-radius: 50%;
-  border: 1px solid #2c4c5d;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--line);
 }
 
 .swatch.sea {
-  background: var(--night);
+  background: var(--sea);
 }
 
 .swatch.land {
   background: var(--land);
-  border-radius: 3px;
 }
 
-.swatch.undisclosed {
-  background: var(--undisclosed);
+.swatch.tile {
+  background: var(--ink);
 }
 
-.swatch.small {
-  background: var(--small);
+.swatch.active {
+  background: var(--active);
 }
 
-.swatch.mid {
-  background: var(--mid);
-}
-
-.swatch.large {
-  background: var(--large);
-}
-
-.filters {
+#cities {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 14px;
 }
 
-.filters button {
-  border: 1px solid #2c4c5d;
-  background: #0a141c;
-  color: var(--text);
-  border-radius: 999px;
-  padding: 6px 10px;
-  font: 600 12px/1 "Source Sans 3", sans-serif;
+#cities button {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 6px 0;
+  font: 500 14px "Source Sans 3", sans-serif;
+  text-align: left;
   cursor: pointer;
 }
 
-.filters button[aria-pressed="false"] {
-  opacity: 0.45;
+#cities button[aria-current="true"] {
+  color: var(--active);
+}
+
+#cities span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 #stats {
-  margin: 16px 0 8px;
+  margin: 0 0 8px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -207,23 +191,22 @@ h1 {
 #drawer {
   position: fixed;
   z-index: 3;
-  top: 16px;
-  right: 16px;
-  bottom: 16px;
-  width: min(380px, calc(100vw - 32px));
+  top: 14px;
+  right: 14px;
+  bottom: 14px;
+  width: min(360px, calc(100vw - 28px));
   display: flex;
   flex-direction: column;
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-  border: 1px solid #234152;
-  backdrop-filter: blur(10px);
+  background: var(--panel);
+  border: 1px solid var(--line);
 }
 
 .drawer-top {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 18px 12px;
-  border-bottom: 1px solid #234152;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 #title {
@@ -238,9 +221,9 @@ h1 {
 
 #close {
   align-self: start;
-  border: 1px solid #2c4c5d;
-  background: #132433;
-  color: var(--text);
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
   padding: 8px 10px;
   font: 650 13px "Source Sans 3", sans-serif;
   cursor: pointer;
@@ -248,7 +231,7 @@ h1 {
 
 #list {
   overflow: auto;
-  padding: 0 18px 16px;
+  padding: 0 16px 16px;
 }
 
 #list a {
@@ -256,7 +239,7 @@ h1 {
   justify-content: space-between;
   gap: 12px;
   padding: 11px 0;
-  border-bottom: 1px solid #1c3342;
+  border-bottom: 1px solid #e4e0d6;
   text-decoration: none;
 }
 
@@ -272,19 +255,10 @@ h1 {
 }
 
 #list i {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   font-style: normal;
   font-size: 13px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-#list .dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
 }
 
 button:focus-visible,
@@ -299,24 +273,23 @@ a:focus-visible {
 }
 
 @media (max-width: 860px) {
-  h1 {
-    font-size: 26px;
-  }
-
-  .lede,
-  .note,
-  #stats {
-    display: none;
-  }
-
   #rail {
     left: 10px;
     right: 10px;
     top: 10px;
     bottom: auto;
     width: auto;
-    max-height: 46dvh;
-    padding: 14px 14px 12px;
+    max-height: 38dvh;
+    padding: 14px;
+  }
+
+  .lede,
+  .legend,
+  .cities-title,
+  #cities,
+  .note,
+  #stats {
+    display: none;
   }
 
   #drawer {
@@ -325,6 +298,6 @@ a:focus-visible {
     right: 10px;
     bottom: 10px;
     width: auto;
-    max-height: 48dvh;
+    max-height: 46dvh;
   }
 }

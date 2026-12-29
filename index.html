@@ -3,60 +3,37 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Where Europe raised in 2026</title>
+    <title>Funded companies in Europe, 2026</title>
     <meta
       name="description"
-      content="A night map of European companies that raised funding in 2026. Each star is one company. Color shows how much they raised."
+      content="A flat map of European companies that raised funding in 2026. Each square is one company."
     />
-    <link rel="stylesheet" href="styles.css?v=atlas2" />
+    <link rel="stylesheet" href="styles.css?v=mosaic3" />
   </head>
   <body>
     <canvas id="map" aria-label="Map of European companies funded in 2026"></canvas>
 
     <aside id="rail">
-      <h1>Where Europe raised in 2026</h1>
-      <p class="lede">Each star is one company. Color is the money raised this year. Click a cluster to open the city.</p>
+      <h1>Funded companies in Europe, 2026</h1>
+      <p class="lede">Each square is one company. A bigger patch means more companies raised in that city.</p>
 
-      <label class="search-label" for="q">Find a city, company, or field</label>
-      <input
-        id="q"
-        type="search"
-        placeholder="Berlin, Helsing, Healthtech"
-        autocomplete="off"
-      />
+      <label class="search-label" for="q">Search a city, company, or field</label>
+      <input id="q" type="search" placeholder="Berlin, Helsing, Healthtech" autocomplete="off" />
 
       <section class="legend" aria-labelledby="legend-title">
-        <h2 id="legend-title">What the colors mean</h2>
+        <h2 id="legend-title">How to read this</h2>
         <ul>
-          <li>
-            <span class="swatch sea"></span>
-            <span><b>Dark water</b> is the sea around Europe.</span>
-          </li>
-          <li>
-            <span class="swatch land"></span>
-            <span><b>Ink land</b> is the country shapes.</span>
-          </li>
-          <li>
-            <span class="swatch undisclosed"></span>
-            <span><b>Slate</b> means the amount was not made public.</span>
-          </li>
-          <li>
-            <span class="swatch small"></span>
-            <span><b>Teal</b> means under €1 million.</span>
-          </li>
-          <li>
-            <span class="swatch mid"></span>
-            <span><b>Gold</b> means €1 million to €10 million.</span>
-          </li>
-          <li>
-            <span class="swatch large"></span>
-            <span><b>Coral</b> means €10 million or more.</span>
-          </li>
+          <li><span class="swatch sea"></span> Pale blue is the sea.</li>
+          <li><span class="swatch land"></span> Warm gray is the land.</li>
+          <li><span class="swatch tile"></span> Each navy square is one funded company.</li>
+          <li><span class="swatch active"></span> Rust squares are the city you opened.</li>
         </ul>
-        <div id="filters" class="filters" role="group" aria-label="Filter by amount raised"></div>
       </section>
 
-      <p id="stats">Loading the atlas…</p>
+      <h2 class="cities-title">Cities with the most raises</h2>
+      <div id="cities"></div>
+
+      <p id="stats">Loading the map…</p>
       <p class="note">
         A raise is not a hiring signal. Data:
         <a href="https://funding.tech.eu/" target="_blank" rel="noopener">Tech.eu Funding Explorer</a>
@@ -76,6 +53,7 @@
       </div>
       <div id="list"></div>
     </aside>
-    <script type="module" src="app.js?v=atlas2"></script>
+
+    <script type="module" src="app.js?v=mosaic3"></script>
   </body>
 </html>

@@ -1,18 +1,16 @@
-# Where Europe raised in 2026
+# Funded companies in Europe, 2026
 
-A night atlas of European companies that raised money in 2026. Each star is one company. Color shows how much they raised.
+A flat map of European companies that raised money in 2026. Each square is one company. A bigger patch means more companies raised in that city.
 
 Live: https://vamshidharre.github.io/funded-map/
 
 ## How to read the map
 
-- Dark water is the sea. Ink land is Europe.
-- Slate stars: amount not made public
-- Teal stars: under €1 million
-- Gold stars: €1 million to €10 million
-- Coral stars: €10 million or more
+- Pale blue is the sea. Warm gray is the land.
+- Each navy square is one funded company.
+- Rust squares mark the city you opened.
 
-Click a city cluster to see the companies. Use the color filters to hide or show a band.
+Click a city patch, or pick a city from the list. Search works for a city, company, or field.
 
 ## Data
 
